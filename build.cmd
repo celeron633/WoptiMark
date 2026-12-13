@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 rem The benchmark uses MSVC inline x86 assembly.
-call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+call scripts\msvc-x86.cmd || exit /b 1
 if not exist obj mkdir obj
 rc /nologo /i src\resources /fo obj\WoptiMark.res src\resources\WoptiMark.rc || exit /b 1
 pushd obj

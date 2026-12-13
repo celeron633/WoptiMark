@@ -1,0 +1,44 @@
+name: Windows x86
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build GUI and CLI
+        shell: cmd
+        run: call build.cmd
+
+      - name: Package and test the extracted build
+        shell: pwsh
+        run: |
+          ./scripts/package.ps1
+          $unpacked = Join-Path $env:RUNNER_TEMP 'WoptiMark'
+          Expand-Archive -LiteralPath dist/WoptiMark.zip -DestinationPath $unpacked
+          foreach ($file in 'WoptiMark.exe', 'WoptiMark-cli.exe', 'data/reference.csv', 'LICENSE', 'LICENSE-zlib.txt') {
+            if (!(Test-Path -LiteralPath (Join-Path $unpacked $file) -PathType Leaf)) {
+              throw "Missing from package: $file"
+            }
+          }
+          Set-Location $env:RUNNER_TEMP
+          & (Join-Path $unpacked 'WoptiMark-cli.exe') test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload WoptiMark.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/WoptiMark.zip
+          archive: false
+          if-no-files-found: error
