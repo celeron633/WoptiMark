@@ -1,5 +1,7 @@
 # WoptiMark · 7.79 怀旧跑分
 
+![WoptiMark 系统性能测试主界面](docs/WoptiMark-preview.png)
+
 双击 WoptiMark.exe 打开 Win32 主窗口。点击“开始全部测试”，或者单独测试 CPU、显卡和硬盘。三组都有成绩时，右上角显示综合分。左侧可查看参考机、观看怀旧演示、复制或清空本次成绩。关闭程序后成绩不会保留。
 
 显卡测试和演示会快速变换画面，默认放大显示桌面左上角 640×480，可能包含私人内容。画面只在内存处理，不保存或上传。选中“用测试图代替桌面截图”可换成彩色棋盘格。硬盘测试在当前用户 TEMP 下写入约 1 GiB，文件关闭即删除。运行时可点“停止测试”或按 Esc，CPU 测试将在当前一轮结束后停止。
@@ -52,9 +54,13 @@ Delphi 的寄存器传参及异常清理会使自动反编译误判栈变量和�
 
 CPU 9 条中 8 条完全一致。Celeron D 420 算得 811.5，原表 812.0。ST3160815AS 的 53 和 55.4 平均为 54.2，原表 54.4。用读写均值、CPU 子分及原表显卡分回算，9 台总分最大绝对差 0.171。test 的 PASS 表示算法单测通过且差异在这些已知范围内。没有同机原程序对跑，不能据此认定耗时或分数完全一致。
 
+## GitHub Actions
+
+推送代码、提交拉取请求或手动运行 **Windows x86** 工作流时，GitHub Actions 会编译 GUI 和 CLI，解压运行包并执行计分自检。构建成功后，在仓库的 **Actions → Windows x86 → 对应运行记录 → Artifacts** 下载 `WoptiMark.zip`，完整解压后启动 `WoptiMark.exe`。
+
 ## 源码与构建
 
-在根目录运行 `build.cmd`，使用本机 Visual Studio 18 Enterprise 的 x86 工具链。CPU 部分含 MSVC 内联汇编，需编译为 32 位。两个程序生成在根目录，中间文件位于 `obj/`。参考机对照和自检读取可执行文件旁的 `data/reference.csv`，与当前工作目录无关。
+在根目录运行 `build.cmd`，脚本通过 `vswhere` 自动查找已安装的 Visual Studio 或 Build Tools。需要 MSVC x86/x64 工具和 Windows SDK。CPU 部分含 MSVC 内联汇编，需编译为 32 位。两个程序生成在根目录，中间文件位于 `obj/`。参考机对照和自检读取可执行文件旁的 `data/reference.csv`，与当前工作目录无关。
 
 | 目录或文件 | 内容 |
 |---|---|
