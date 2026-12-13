@@ -1,0 +1,35 @@
+# Local builds and release bundles
+/obj/
+/dist/
+/build/
+/out/
+/WoptiMark*.exe
+/WoptiMark*.zip
+/*.bmp
+*.obj
+*.pdb
+*.ilk
+*.res
+*.tlog
+
+# Local reference material, Ghidra projects and memory images
+/参考/
+/analysis/
+*.gpr
+*.rep/
+*.gpr.lock*
+*.dmp
+/sections.bin
+
+# Editor and machine state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+__pycache__/
+*.pyc
+Thumbs.db
+Desktop.ini
+.DS_Store
