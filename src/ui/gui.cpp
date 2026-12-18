@@ -2,6 +2,7 @@
 #include "ui/drawing.h"
 #include "ui/machines.h"
 #include "core/events.h"
+#include "core/results.h"
 #include "core/check.h"
 #include "core/reference.h"
 #include "core/score.h"
@@ -11,7 +12,7 @@
 #include "graphics/bitmap.h"
 #include <windowsx.h>
 #include <intrin.h>
-#include <array>
+#include <filesystem>
 #include <thread>
 #include <cstring>
 #include <cstdio>
@@ -175,8 +176,15 @@ struct Main {
     atomic<bool> stop{false};
     thread worker;
     string error;
-    array<double, events::Count> values;
-    Main() { values.fill(NAN); }
+    results::Scores scores;
+    results::Values& values = scores.values;
+    bool saveFailed = false;
+    explicit Main(const filesystem::path& path) : scores(path) {
+        if (!scores.load())
+            status = L"部分成绩无法读取，重新测试后可更新";
+        else if (has(events::Cpu) || has(events::Disk) || has(events::Gpu))
+            status = L"已恢复上次保存的成绩";
+    }
     bool has(int i) const { return !isnan(values[i]); }
     double total() const {
         return score::total(values[events::Cpu], values[events::Disk],
@@ -341,8 +349,8 @@ struct Main {
     }
     void update(int key, int v) {
         if (key < events::Count) {
-            if (task != Demo)
-                values[key] = v / 100.;
+            if (task != Demo && !scores.record(events::Metric(key), v))
+                saveFailed = true;
             repaint();
             return;
         }
@@ -400,6 +408,7 @@ struct Main {
         task = id;
         stop = false;
         error.clear();
+        saveFailed = false;
         progress = 0;
         status = L"正在准备测试…";
         for (int i = 0; i < events::Count; i++)
@@ -427,6 +436,7 @@ struct Main {
     }
     void done() {
         worker.join();
+        scores.discardPartial();
         bool demo = task == Demo;
         task = 0;
         if (closing) {
@@ -442,6 +452,8 @@ struct Main {
             progress = 100;
         }
         controls();
+        if (saveFailed)
+            status += L"　部分成绩未能保存到本机";
         if (IsWindowVisible(w))
             SetForegroundWindow(w);
     }
@@ -525,9 +537,11 @@ struct Main {
             repaint();
             break;
         case Clear:
-            values.fill(NAN);
+            if (IsWindowVisible(w) && MessageBoxW(w, L"清空本机保存的全部跑分成绩？", L"WoptiMark",
+                                                  MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+                break;
             progress = 0;
-            status = L"成绩已清空";
+            status = scores.clear() ? L"成绩已清空" : L"部分成绩无法清除，请检查文件权限";
             repaint();
             break;
         case Copy:
@@ -535,7 +549,8 @@ struct Main {
             break;
         case Help:
             MessageBoxW(w,
-                        L"选择全部测试，或点击项目右侧的单项测试。三项完成后会自动计算总分。\n\n显卡测试"
+                        L"选择全部测试，或点击项目右侧的单项测试。每项完成后自动保存，三项完成后计算总分"
+                        L"。\n\n显卡测试"
                         L"默认使用桌面左上角 640×480 "
                         L"的画面，仅在内存处理。勾选测试图可避免显示桌面。请在测试窗口回答效果确认问题。"
                         L"\n\n测试时可按 Esc 停止。怀旧演示不计分。分数越高越好，分条按 CPU 2600、显卡 "
@@ -648,7 +663,11 @@ void snapshot(Main& a, const char* name) {
     DeleteDC(mem);
 }
 int run(bool verify) {
-    Main a;
+    const auto path = verify ? filesystem::temp_directory_path() /
+                                   (L"WoptiMark-gui-" + to_wstring(GetCurrentProcessId()) + L"-" +
+                                    to_wstring(GetTickCount64()))
+                             : results::userDirectory();
+    Main a(path);
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = wnd;
@@ -693,8 +712,19 @@ int run(bool verify) {
         wait();
         check(a.complete() && a.progress == 100 && a.error.empty(), "All");
         snapshot(a, "results.bmp");
+        Main restored(path);
+        check(restored.complete() && restored.values == a.values && restored.total() == a.total(),
+              "Restore scores");
+        a.begin(CPU, true);
+        a.command(Start);
+        wait();
+        check(a.values == restored.values, "Cancel retains scores");
         SendDlgItemMessageW(w, Clear, BM_CLICK, 0, 0);
-        check(!a.complete(), "Clear");
+        Main cleared(path);
+        check(!a.complete() && !cleared.has(events::Cpu) && !cleared.has(events::Disk) &&
+                  !cleared.has(events::Gpu),
+              "Clear saved scores");
+        filesystem::remove(path);
         DestroyWindow(w);
         puts("GUI PASS");
         return 0;

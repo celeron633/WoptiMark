@@ -1,5 +1,6 @@
 #include "core/check.h"
 #include "core/score.h"
+#include "core/results.h"
 #include "benchmarks/cpu.h"
 #include "benchmarks/disk.h"
 #include "graphics/display.h"
@@ -39,6 +40,13 @@ int main(int argc, char** argv) {
             printf("D3D8 estimated bonus %d\n", d3dBonus());
         else if (mode == "demo" || mode == "cpu" || mode == "disk" || mode == "display" ||
                  mode == "all") {
+            if (mode != "demo") {
+                events::onScore = [scores = results::Scores{}](events::Metric metric,
+                                                               int value) mutable {
+                    if (!scores.record(metric, value))
+                        fprintf(stderr, "无法保存成绩，请检查本地应用数据目录。\n");
+                };
+            }
             double cpu = 0, disk = 0;
             int display = 0;
             if (mode == "cpu" || mode == "all")
@@ -61,6 +69,7 @@ int main(int argc, char** argv) {
                 }
                 display = runDisplay(bonus, true, desktop, mode == "demo");
             }
+            events::onScore = {};
             if (mode == "all") {
                 double total = score::total(cpu, disk, display);
                 printf("综合评分  %.1f   原始 %.3f\n", min(500., total), total);

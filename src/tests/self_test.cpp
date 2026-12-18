@@ -1,5 +1,7 @@
 #include "tests/self_test.h"
 #include "core/check.h"
+#include "core/results.h"
+#include <fstream>
 #include "core/score.h"
 #include "core/reference.h"
 #include "graphics/display.h"
@@ -8,7 +10,35 @@
 
 using namespace std;
 
+static void testSavedScores() {
+    auto dir =
+        filesystem::temp_directory_path() /
+        (L"WoptiMark-test-" + to_wstring(GetCurrentProcessId()) + L"-" + to_wstring(GetTickCount64()));
+    check(filesystem::create_directory(dir), "Isolated score directory");
+    results::Scores first(dir);
+    check(first.load() && isnan(first.values[events::Disk]), "Empty scores");
+    first.record(events::Read, 0);
+    first.record(events::Write, 34130);
+    check(first.record(events::Disk, 17065), "Save raw disk score");
+    first.record(events::Read, 123);
+    first.discardPartial();
+    check(first.values[events::Read] == 0, "Restore after partial test");
+    first.record(events::Lens, 50125);
+    first.record(events::Light, 92575);
+    check(first.record(events::Gpu, 23200), "Save graphics");
+    results::Scores second(dir);
+    check(second.load() && second.values[events::Read] == 0 && second.values[events::Disk] == 170.65 &&
+              second.values[events::Light] == 925.75 && isnan(second.values[events::Cpu]),
+          "Restore independent groups");
+    ofstream(dir / "display.txt") << "WoptiMark-1 display.txt\n100\n";
+    check(!second.load() && isnan(second.values[events::Lens]) && second.values[events::Disk] == 170.65,
+          "Ignore damaged group");
+    check(second.clear() && first.load() && isnan(first.values[events::Disk]), "Clear scores");
+    check(filesystem::remove(dir), "Remove isolated score directory");
+}
+
 void test() {
+    testSavedScores();
     check(directPoints(true, true, false, true, false) == 15 &&
               directPoints(false, true, true, true, true) == 5,
           "D3D");

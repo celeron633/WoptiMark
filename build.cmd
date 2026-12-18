@@ -11,11 +11,11 @@ cl /nologo /O2 /MT /c /I%Z% %Z%\adler32.c %Z%\compress.c %Z%\crc32.c %Z%\deflate
   %Z%\inffast.c %Z%\inflate.c %Z%\inftrees.c %Z%\trees.c %Z%\uncompr.c %Z%\zutil.c || exit /b 1
 set "S=..\src"
 cl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /DNOMINMAX /I%Z% /I%S% /MP /c ^
-  %S%\main.cpp %S%\core\reference.cpp %S%\benchmarks\cpu.cpp %S%\benchmarks\disk.cpp ^
+  %S%\main.cpp %S%\core\reference.cpp %S%\core\results.cpp %S%\benchmarks\cpu.cpp %S%\benchmarks\disk.cpp ^
   %S%\graphics\bitmap.cpp %S%\graphics\capture.cpp %S%\graphics\capabilities.cpp %S%\graphics\renderer.cpp %S%\graphics\display.cpp ^
   %S%\ui\drawing.cpp %S%\ui\gui.cpp %S%\ui\machines.cpp %S%\tests\self_test.cpp || exit /b 1
 link /nologo /subsystem:console /out:..\WoptiMark-cli.exe ^
-  main.obj reference.obj cpu.obj disk.obj bitmap.obj capture.obj capabilities.obj renderer.obj display.obj ^
+  main.obj reference.obj results.obj cpu.obj disk.obj bitmap.obj capture.obj capabilities.obj renderer.obj display.obj ^
   drawing.obj gui.obj machines.obj self_test.obj WoptiMark.res ^
   adler32.obj compress.obj crc32.obj deflate.obj inffast.obj inflate.obj inftrees.obj trees.obj uncompr.obj zutil.obj ^
   user32.lib gdi32.lib d3d9.lib || exit /b 1
